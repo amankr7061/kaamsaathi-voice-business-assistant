@@ -1,5 +1,13 @@
 # KaamSaathi — बोलो, और हिसाब लिखो
 
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22+-339933?logo=node.js&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-better--sqlite3-003B57?logo=sqlite&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-11%20passing-2E7D5B)
+![CI](https://github.com/amankr7061/kaamsaathi-voice-business-assistant/actions/workflows/ci.yml/badge.svg)
+
 A mobile-first, voice-first business assistant for small Indian shops (kirana stores,
 tailors, chemists, repair shops). Instead of tapping through accounting forms, the
 shopkeeper speaks a normal sentence in Hindi, Hinglish or English:
@@ -13,6 +21,12 @@ saves after the shopkeeper taps **Confirm**.
 
 This repository is a working prototype built from
 [`docs/KaamSaathi_Prototype_Blueprint.pdf`](docs/KaamSaathi_Prototype_Blueprint.pdf).
+
+**New here? Read these two pages:**
+- **[How it works](docs/HOW_IT_WORKS.md)** — the request flow, each technology in plain
+  words, the data model and the business rules.
+- **[File guide](docs/FILE_GUIDE.md)** — every file in the repo, what it does, and what
+  kind of code it is.
 
 ## Screenshots
 
@@ -49,12 +63,29 @@ KaamSaathi starts from the sentence the shopkeeper already says out loud.
 | **History** | Filterable transaction list, date range, reversal instead of deletion |
 | **Data safety** | Money stored as integer paise, credit sale + ledger entry in one DB transaction, server-side validation, reversals create a new entry |
 
-## Stack
+## What's inside, and what kind of code it is
 
-- **Client** — React 19 + Vite, Recharts, plain CSS (no UI framework)
-- **Server** — Node.js + Express 5, `better-sqlite3`, SQLite in WAL mode
-- **Tests** — `node --test` against a temporary database
-- **No cloud services** — the prototype runs entirely on one machine
+| Part | Technology | Type of code | What it is doing |
+| --- | --- | --- | --- |
+| **Client** | React 19 + Vite 8 | JSX + JavaScript (ES modules) | Draws the screens, holds UI state, captures speech, calls the API |
+| **Styling** | Plain CSS | CSS | One stylesheet with design tokens — no Tailwind, no UI kit |
+| **Charts** | Recharts | JSX | The sales-vs-expense bar chart on Home |
+| **Server** | Node.js + Express 5 | JavaScript (ES modules) | Validates requests, applies accounting rules, returns JSON |
+| **Database** | SQLite via `better-sqlite3` | SQL inside JavaScript | Eight tables: customers, products, transactions, items, ledger, stock movements, reminders, settings |
+| **Voice** | Web Speech API + Speech Synthesis | JavaScript (browser API) | Speech to text, and spoken answers back |
+| **Tests** | `node --test` | JavaScript | 11 end-to-end API tests against a temporary database |
+| **CI / deploy** | GitHub Actions, Render | YAML | Run tests + build on every push; one-service deployment |
+
+Roughly **4,000 lines of JavaScript/JSX** and **1,100 lines of CSS**, in 59 files.
+
+### Where to start reading
+
+1. `server/src/db.js` — the data model (this explains most of the app)
+2. `server/src/services/ledger.js` — the credit-sale rule, written atomically
+3. `server/src/routes/ledger.js` — how HTTP reaches that rule
+4. `client/src/services/api.js` — how the browser calls the API
+5. `client/src/utils/intentParser.js` — how a spoken sentence becomes structured data
+6. `client/src/components/VoiceSheet.jsx` — preview → confirm → save
 
 Palette: `#38205F` (deep purple), `#FFF8EE` (cream), `#E58A3A` (action orange).
 
@@ -98,22 +129,30 @@ npm run check         # tests + build (what CI runs)
 
 ```
 kaamsaathi/
-├── client/                 React app
+├── client/                 React app (Vite)
 │   └── src/
-│       ├── components/     BottomNav, VoiceSheet, Modal, TrendChart, rows, icons
+│       ├── components/     VoiceSheet, BottomNav, Modal, TrendChart, rows, icons
 │       ├── pages/          Home, Khata, Stock, History
 │       ├── services/       api.js, speech.js
+│       ├── hooks/          useApi.js
 │       ├── utils/          intentParser.js, money.js, date.js
 │       └── styles.css      design tokens + mobile-first layout
 ├── server/                 Express API
 │   ├── src/
 │   │   ├── routes/         dashboard, customers, ledger, products, transactions, reminders
 │   │   ├── services/       accounting + stock logic
+│   │   ├── lib/            HttpError, validation helpers
 │   │   ├── db.js           schema, WAL, foreign keys, indexes
 │   │   ├── seed.js         fictional demo data
-│   │   └── app.js          app factory, CORS, error handling
+│   │   └── app.js          middleware, static hosting, error handling
 │   └── test/api.test.js    11 API contract tests
-└── docs/                   original blueprint
+├── docs/
+│   ├── HOW_IT_WORKS.md     plain-language architecture and rules
+│   ├── FILE_GUIDE.md       every file explained
+│   ├── screenshots/
+│   └── KaamSaathi_Prototype_Blueprint.pdf
+├── render.yaml             one-click deploy blueprint
+└── .github/workflows/      CI: tests + build
 ```
 
 ## API
