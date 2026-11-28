@@ -1,5 +1,8 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HttpError } from './lib/http.js';
 import dashboardRoutes from './routes/dashboard.js';
 import customerRoutes from './routes/customers.js';
@@ -34,6 +37,32 @@ export function createApp() {
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Unknown API route' } });
   });
+
+  // Serve the built React app in production (single-service deployment).
+  // In development Vite serves the client and proxies /api to this server.
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const clientDist = path.resolve(here, '../../client/dist');
+  const indexHtml = path.join(clientDist, 'index.html');
+
+  if (fs.existsSync(indexHtml)) {
+    app.use(
+      express.static(clientDist, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          // Vite fingerprints asset filenames, so they can be cached for a year.
+          if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
+
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(indexHtml);
+    });
+  }
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
