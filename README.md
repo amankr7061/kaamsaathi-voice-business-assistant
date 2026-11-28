@@ -192,6 +192,37 @@ This is a prototype, not a shipped product.
 6. Encrypt the database at rest and define a data-retention policy for customer
    ledgers.
 
+## Deploying
+
+The API and the built client run as **one service**: Express serves `client/dist`
+and the `/api` routes from the same origin, so there is no CORS setup to do.
+
+```bash
+npm run deploy:build   # installs everything + builds the client
+npm start              # http://localhost:4000 serves the whole app
+```
+
+### Render (free tier)
+
+1. Push this repo to GitHub.
+2. In the Render dashboard: **New +** → **Blueprint** → pick the repo → **Apply**.
+   `render.yaml` already defines the build command, start command and health check.
+3. Wait for the first deploy, then open the `onrender.com` URL.
+
+Free-tier caveats, stated plainly:
+
+- The service **sleeps after ~15 minutes of inactivity**; the next request takes
+  ~30 seconds to wake it.
+- The filesystem is **ephemeral**, so the SQLite database resets on every deploy or
+  restart. The app re-seeds the fictional demo shop automatically, which is fine for
+  a demo but means real shop data would be lost.
+- For persistent data, either attach a paid Render disk and point `DB_PATH` at it, or
+  move to Postgres. That is the first production step listed above.
+
+Any Node host that runs a long-lived process and gives a writable directory works the
+same way (Railway, Fly.io, a VPS with `npm start`). Static-only hosts such as GitHub
+Pages cannot run the API.
+
 ## License
 
 Prototype code for demonstration. The blueprint PDF in `docs/` remains the property
