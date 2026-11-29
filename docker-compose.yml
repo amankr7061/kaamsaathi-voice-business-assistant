@@ -1,0 +1,25 @@
+services:
+  kaamsaathi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kaamsaathi-app
+    ports:
+      - "4050:4050"
+    environment:
+      PORT: "4050"
+      DB_PATH: /app/data/kaamsaathi.db
+      CORS_ORIGIN: "*"
+      # Optional: pass GEMINI_API_KEY from host shell if available; app starts without it.
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    volumes:
+      - kaamsaathi_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4050/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  kaamsaathi_data:

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: API tests and client build
+    name: API tests, unit tests, and frontend build
     runs-on: ubuntu-latest
 
     steps:
@@ -24,20 +24,20 @@ jobs:
           cache: npm
           cache-dependency-path: |
             package-lock.json
-            server/package-lock.json
-            client/package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
 
       - name: Install root dependencies
-        run: npm ci
+        run: npm install
 
-      - name: Install server dependencies
-        run: npm ci --prefix server
+      - name: Install backend dependencies
+        run: npm install --prefix backend
 
-      - name: Install client dependencies
-        run: npm ci --prefix client
+      - name: Install frontend dependencies
+        run: npm install --prefix frontend
 
-      - name: Run API tests
+      - name: Run test suites
         run: npm test
 
-      - name: Build client
+      - name: Build frontend
         run: npm run build

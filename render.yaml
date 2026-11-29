@@ -1,5 +1,4 @@
-# Render blueprint — one-click deploy of the whole app (API + built client).
-# Dashboard: New + → Blueprint → pick this repo → Apply.
+# Render blueprint — single-service deployment (API + built frontend).
 services:
   - type: web
     name: kaamsaathi
@@ -14,6 +13,5 @@ services:
         value: 22.12.0
       - key: DB_PATH
         value: ./data/kaamsaathi.db
-      # Same-origin in production; this only matters for extra tools/clients.
       - key: CORS_ORIGIN
         value: "*"

@@ -1,0 +1,16 @@
+{
+  "name": "KaamSaathi",
+  "short_name": "KaamSaathi",
+  "description": "Your Business Partner, Just a Conversation Away",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF8EE",
+  "theme_color": "#38205F",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

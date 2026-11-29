@@ -3,23 +3,26 @@ node_modules/
 
 # Build output
 dist/
+frontend/dist/
 *.tsbuildinfo
 
-# Local database (never commit shop records)
-server/data/
-/data/
+# Local database (never commit shop records or personal customer data)
+data/
+backend/data/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
 
-# Environment
+# Environment & secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
-# Test output
+# Test & coverage output
 coverage/
 
 # Logs

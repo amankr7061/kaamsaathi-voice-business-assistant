@@ -1,0 +1,364 @@
+import { useEffect, useRef, useState } from 'react';
+import CompactSparkChart from '../components/CompactSparkChart.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import {
+  IconBook,
+  IconBox,
+  IconCalculator,
+  IconCart,
+  IconChart,
+  IconKeyboard,
+  IconMic,
+  IconSettings,
+  IconTranslate,
+  IconTrend,
+  IconWave,
+} from '../components/Icons.jsx';
+import { api } from '../services/api.js';
+import { useApi } from '../hooks/useApi.js';
+import {
+  createSpeechRecognizer,
+  isSpeechRecognitionSupported,
+  speechErrorMessage,
+} from '../services/speech.js';
+import { detectSpokenLanguage, LANGUAGE_BY_CODE } from '../utils/languageDetector.js';
+import { formatPaise } from '../utils/money.js';
+
+export default function HomePage({
+  refreshKey,
+  activeLanguage,
+  autoDetectEnabled,
+  onDetectedLanguage,
+  onNavigateTab,
+  onOpenSubPage,
+  onOpenCalculator,
+  onOpenQuickSale,
+  onOpenTranslate,
+  onLaunchVoiceCommand,
+}) {
+  const { data, loading, error, reload } = useApi(
+    () => api.dashboard('today'),
+    [refreshKey],
+  );
+
+  const [listening, setListening] = useState(false);
+  const [liveTranscript, setLiveTranscript] = useState('');
+  const [voiceStatusNote, setVoiceStatusNote] = useState('');
+  const [detectedCode, setDetectedCode] = useState('');
+  const recognizerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recognizerRef.current?.abort?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, []);
+
+  function handleHomeMic() {
+    setVoiceStatusNote('');
+    if (!isSpeechRecognitionSupported()) {
+      setVoiceStatusNote('Browser speech recognition is unavailable here — opening typed command mode.');
+      onLaunchVoiceCommand('');
+      return;
+    }
+    if (listening) {
+      recognizerRef.current?.stop?.();
+      setListening(false);
+      if (liveTranscript.trim()) {
+        onLaunchVoiceCommand(liveTranscript.trim());
+      }
+      return;
+    }
+
+    setVoiceStatusNote('Microphone permission is used only while listening. Audio is not stored.');
+    const recognizer = createSpeechRecognizer({
+      languageCode: activeLanguage,
+      onInterim: (text) => {
+        setLiveTranscript(text);
+        if (autoDetectEnabled && text.trim()) {
+          const det = detectSpokenLanguage(text, activeLanguage);
+          setDetectedCode(det.code);
+          onDetectedLanguage?.(det.code);
+        }
+      },
+      onFinal: (text) => {
+        setLiveTranscript(text);
+        if (autoDetectEnabled && text.trim()) {
+          const det = detectSpokenLanguage(text, activeLanguage);
+          setDetectedCode(det.code);
+          onDetectedLanguage?.(det.code);
+        }
+        setListening(false);
+        onLaunchVoiceCommand(text);
+      },
+      onError: (code) => {
+        setVoiceStatusNote(speechErrorMessage(code));
+        setListening(false);
+      },
+      onEnd: () => {
+        setListening(false);
+      },
+    });
+
+    if (!recognizer) return;
+    recognizerRef.current = recognizer;
+    setListening(true);
+    try {
+      recognizer.start();
+    } catch {
+      setListening(false);
+      setVoiceStatusNote('Could not start microphone. Use Type to enter your command.');
+    }
+  }
+
+  if (loading && !data) {
+    return (
+      <div className="page">
+        <div className="skeleton skeleton-strip" />
+        <div className="skeleton skeleton-orb" />
+        <div className="skeleton skeleton-grid" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="page">
+        <div className="card error-card">
+          <EmptyState
+            title="Could not load shop summary"
+            description={`${error.message}. Check that the backend API is running.`}
+            action={
+              <button type="button" className="btn btn-primary" onClick={reload}>
+                Retry
+              </button>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const trendText =
+    data.salesTrendPct === null
+      ? 'Today'
+      : `${data.salesTrendPct >= 0 ? '↑' : '↓'} ${data.salesTrendPct >= 0 ? '+' : ''}${data.salesTrendPct}%`;
+  const trendTone = data.salesTrendPct !== null && data.salesTrendPct < 0 ? 'warn' : 'success';
+
+  return (
+    <div className="page home-page">
+      {/* Business Summary Strip */}
+      <section className="card summary-strip" aria-label="Business summary">
+        <div className="strip-col">
+          <div className="strip-icon">
+            <IconTrend size={20} />
+          </div>
+          <div>
+            <p className="muted tiny">
+              Today&apos;s Business {data.isDemoData ? '· Sample data' : ''}
+            </p>
+            <div className="strip-metric-row">
+              <strong className="metric-lg">{formatPaise(data.todaySalesPaise)}</strong>
+              <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="strip-divider" aria-hidden="true" />
+
+        <div className="strip-col strip-stock">
+          <div>
+            <p className="muted tiny">Stock Items</p>
+            <strong className="metric-lg">{data.totalProducts}</strong>
+          </div>
+          <button
+            type="button"
+            className="link-pill"
+            onClick={() => onOpenSubPage('stock')}
+          >
+            View →
+          </button>
+        </div>
+      </section>
+
+      {/* Voice Assistant Card */}
+      <section className="card voice-hero-card" aria-label="Voice assistant">
+        <div className="voice-hero-top">
+          <span className="wave-badge" aria-hidden="true">
+            <IconWave size={16} />
+          </span>
+          <span className="voice-state-label">
+            {listening ? 'Listening...' : 'Ready to assist'}
+          </span>
+          {detectedCode ? (
+            <span className="auto-lang-chip">
+              Auto: {LANGUAGE_BY_CODE[detectedCode]?.name}
+            </span>
+          ) : (
+            <span className="auto-lang-chip">
+              {autoDetectEnabled ? 'Auto-detect ON' : LANGUAGE_BY_CODE[activeLanguage]?.nativeName}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={`voice-orb-btn${listening ? ' is-listening' : ''}`}
+          onClick={handleHomeMic}
+          aria-label={listening ? 'Stop listening' : 'Tap voice orb to speak a command'}
+        >
+          <span className="voice-orb" aria-hidden="true" />
+        </button>
+
+        <p className="voice-transcript-preview">
+          {liveTranscript || '“Mujhe 5 kilo chawal ka daam bataye?”'}
+        </p>
+        <p className="muted tiny voice-hint">
+          {voiceStatusNote || 'Speak now or tap Type — auto-detects your spoken language'}
+        </p>
+
+        <div className="voice-action-bar">
+          <button
+            type="button"
+            className="voice-side-btn"
+            onClick={() => onLaunchVoiceCommand(liveTranscript, true)}
+          >
+            <IconKeyboard size={18} />
+            <span>Type</span>
+          </button>
+
+          <button
+            type="button"
+            className={`voice-mic-fab${listening ? ' is-listening' : ''}`}
+            onClick={handleHomeMic}
+            aria-label={listening ? 'Stop voice input' : 'Tap microphone to speak'}
+          >
+            <IconMic size={24} />
+          </button>
+
+          <button
+            type="button"
+            className="voice-side-btn"
+            onClick={() => onOpenTranslate(liveTranscript)}
+          >
+            <IconTranslate size={18} />
+            <span>Translate</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Quick Actions 6-grid */}
+      <section className="quick-grid" aria-label="Quick actions">
+        <button type="button" className="quick-tile" onClick={onOpenCalculator}>
+          <span className="tile-icon tone-green">
+            <IconCalculator size={22} />
+          </span>
+          <strong>Calculator</strong>
+          <span className="muted tiny">Price &amp; Weight</span>
+        </button>
+
+        <button type="button" className="quick-tile" onClick={() => onNavigateTab('reports')}>
+          <span className="tile-icon tone-purple">
+            <IconChart size={22} />
+          </span>
+          <strong>Sales Graph</strong>
+          <span className="muted tiny">Daily Reports</span>
+        </button>
+
+        <button type="button" className="quick-tile" onClick={() => onOpenSubPage('khata')}>
+          <span className="tile-icon tone-orange">
+            <IconBook size={22} />
+          </span>
+          <strong>Udhaar Khata</strong>
+          <span className="muted tiny">Customer Ledger</span>
+        </button>
+
+        <button type="button" className="quick-tile" onClick={() => onOpenSubPage('stock')}>
+          <span className="tile-icon tone-teal">
+            <IconBox size={22} />
+          </span>
+          <strong>Stock Details</strong>
+          <span className="muted tiny">Inventory</span>
+        </button>
+
+        <button type="button" className="quick-tile" onClick={onOpenQuickSale}>
+          <span className="tile-icon tone-blue">
+            <IconCart size={22} />
+          </span>
+          <strong>Quick Sale</strong>
+          <span className="muted tiny">Bill &amp; Purchase</span>
+        </button>
+
+        <button type="button" className="quick-tile" onClick={() => onNavigateTab('profile')}>
+          <span className="tile-icon tone-slate">
+            <IconSettings size={22} />
+          </span>
+          <strong>Settings</strong>
+          <span className="muted tiny">More Options</span>
+        </button>
+      </section>
+
+      {/* Summary Cards: Sales Overview + Udhaar Summary */}
+      <section className="summary-cards-grid" aria-label="Sales and Udhaar summary">
+        <article className="card summary-card">
+          <div className="summary-card-head">
+            <span className="summary-card-title">
+              <IconTrend size={16} />
+              <span>Sales Overview</span>
+            </span>
+            <button
+              type="button"
+              className="chevron-btn"
+              onClick={() => onNavigateTab('reports')}
+              aria-label="Open full sales reports"
+            >
+              ›
+            </button>
+          </div>
+          <div className="strip-metric-row">
+            <strong className="metric-md">{formatPaise(data.todaySalesPaise)}</strong>
+            <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
+          </div>
+          <CompactSparkChart data={data.dailyTrend} />
+        </article>
+
+        <article className="card summary-card">
+          <div className="summary-card-head">
+            <span className="summary-card-title">
+              <IconBook size={16} />
+              <span>Udhaar Summary</span>
+            </span>
+            <button
+              type="button"
+              className="chevron-btn"
+              onClick={() => onOpenSubPage('khata')}
+              aria-label="Open Udhaar Khata"
+            >
+              ›
+            </button>
+          </div>
+          <div className="udhaar-figures">
+            <div>
+              <p className="muted tiny">Total Due</p>
+              <strong className="metric-md">{formatPaise(data.outstandingUdhaarPaise)}</strong>
+            </div>
+            <div>
+              <p className="muted tiny">This Week</p>
+              <strong className="metric-md">{formatPaise(data.thisWeekUdhaarPaise)}</strong>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-soft btn-full"
+            onClick={() => onOpenSubPage('khata')}
+          >
+            View Details →
+          </button>
+        </article>
+      </section>
+    </div>
+  );
+}
