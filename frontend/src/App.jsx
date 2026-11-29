@@ -290,6 +290,8 @@ export default function App() {
               autoDetectEnabled={autoDetectEnabled}
               voiceReplyEnabled={voiceReplyEnabled}
               onDetectedLanguage={handleDetectedLanguage}
+              onOpenSubPage={setSubPage}
+              onNavigateTab={navigateTab}
               onSaved={refreshAll}
               notify={notify}
             />

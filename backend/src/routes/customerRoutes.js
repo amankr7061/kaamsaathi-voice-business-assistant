@@ -3,6 +3,7 @@ import {
   createCustomer,
   getCustomerLedger,
   listCustomers,
+  updateCustomer,
 } from '../services/customersService.js';
 import { parseId } from '../utils/validate.js';
 
@@ -15,6 +16,10 @@ router.get('/customers', (req, res) => {
 
 router.post('/customers', (req, res) => {
   res.status(201).json(createCustomer(req.auth.shopId, req.body ?? {}));
+});
+
+router.patch('/customers/:id', (req, res) => {
+  res.json(updateCustomer(req.auth.shopId, parseId(req.params.id, 'customerId'), req.body ?? {}));
 });
 
 router.get('/customers/:id/ledger', (req, res) => {

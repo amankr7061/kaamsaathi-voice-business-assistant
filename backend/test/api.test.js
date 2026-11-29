@@ -279,3 +279,109 @@ test('settings update persists preferred language and auto-detect preference per
   assert.equal(updated.body.preferredLanguage, 'mr');
   assert.equal(updated.body.autoDetectLanguage, true);
 });
+
+test('AI shop agent handles calculator, compound sale+payment, multi-turn context, and report queries', async () => {
+  // 1. Unit-price calculator deterministic arithmetic
+  const calc1 = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Ek kilo cheeni 45 rupaye ki hai, toh 250 gram kitne ka hoga?' },
+  });
+  assert.equal(calc1.status, 200);
+  assert.equal(calc1.body.intent, 'calculator');
+  assert.equal(calc1.body.calculation.totalPaise, 1125);
+
+  const calc2 = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: '50 gram ka rate kitna hoga agar ek kilo ka 200 rupaye hai?' },
+  });
+  assert.equal(calc2.status, 200);
+  assert.equal(calc2.body.intent, 'calculator');
+  assert.equal(calc2.body.calculation.totalPaise, 1000);
+
+  // 2. Compound purchase with explicit spoken rate + partial payment
+  const compoundMsg = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Ramesh ne 5 kilo chawal liya, rate 50 rupaye kilo hai aur 100 rupaye de diye.' },
+  });
+  assert.equal(compoundMsg.status, 200);
+  assert.equal(compoundMsg.body.intent, 'compound_sale');
+  assert.equal(compoundMsg.body.formDraft.totalRupees, '250');
+  assert.equal(compoundMsg.body.formDraft.paidRupees, '100');
+
+  const beforeRamesh = await api('/customers/1/ledger', { cookie: demoCookie });
+  const prevBalance = beforeRamesh.body.customer.balancePaise;
+
+  const execCompound = await api('/ledger/compound-sale', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: {
+      customerId: 1,
+      items: [{ productId: 1, productName: 'Basmati Chawal', quantity: 5, unit: 'kg', unitPricePaise: 5000 }],
+      totalAmountPaise: 25000,
+      paidAmountPaise: 10000,
+      clientRequestId: 'compound-test-1',
+    },
+  });
+  assert.equal(execCompound.status, 201);
+  assert.equal(execCompound.body.remainingAddedPaise, 15000);
+  assert.equal(execCompound.body.customerBalancePaise, prevBalance + 15000);
+
+  // 3. Conversational context memory across turns ("Ramesh..." -> "Usne..." -> "Haan")
+  const turn1 = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Ramesh ke khate mein kitna udhaar hai?' },
+  });
+  assert.equal(turn1.status, 200);
+  assert.equal(turn1.body.intent, 'balance_query');
+  assert.equal(turn1.body.context.activeCustomerId, 1);
+
+  const turn2 = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Usne abhi 200 rupaye diye hain.', context: turn1.body.context },
+  });
+  assert.equal(turn2.status, 200);
+  assert.equal(turn2.body.intent, 'payment_received');
+  assert.equal(turn2.body.formDraft.customerId, '1');
+  assert.equal(turn2.body.formDraft.amountRupees, '200');
+
+  const turn3 = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Haan', context: turn2.body.context },
+  });
+  assert.equal(turn3.status, 200);
+  assert.equal(turn3.body.actionType, 'confirm_pending');
+
+  // 4. Report & navigation queries
+  const pending = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Show customers with pending balances' },
+  });
+  assert.equal(pending.status, 200);
+  assert.equal(pending.body.intent, 'pending_balances_query');
+  assert.ok(pending.body.reportData.pending.length >= 1);
+
+  const prodSales = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Display product-wise sales' },
+  });
+  assert.equal(prodSales.status, 200);
+  assert.equal(prodSales.body.intent, 'product_sales_query');
+  assert.ok(prodSales.body.reportData.products.length >= 1);
+
+  const openKhata = await api('/agent/message', {
+    cookie: demoCookie,
+    method: 'POST',
+    body: { text: 'Ramesh ka khata kholo' },
+  });
+  assert.equal(openKhata.status, 200);
+  assert.equal(openKhata.body.actionType, 'navigate');
+  assert.equal(openKhata.body.navigateTo, 'khata');
+});

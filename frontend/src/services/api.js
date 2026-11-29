@@ -50,10 +50,12 @@ export const api = {
 
   customers: (q = '') => request(`/customers${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   createCustomer: (body) => request('/customers', { method: 'POST', body }),
+  updateCustomer: (id, body) => request(`/customers/${id}`, { method: 'PATCH', body }),
   customerLedger: (id) => request(`/customers/${id}/ledger`),
 
   creditSale: (body) => request('/ledger/credit-sale', { method: 'POST', body }),
   payment: (body) => request('/ledger/payment', { method: 'POST', body }),
+  compoundSale: (body) => request('/ledger/compound-sale', { method: 'POST', body }),
 
   products: (q = '') => request(`/products${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   createProduct: (body) => request('/products', { method: 'POST', body }),
@@ -88,5 +90,7 @@ export const api = {
   detectLanguage: (text, hint = '') =>
     request('/assistant/detect-language', { method: 'POST', body: { text, hint } }),
   interpret: (text) => request('/assistant/interpret', { method: 'POST', body: { text } }),
+  agentMessage: (body) => request('/agent/message', { method: 'POST', body }),
+  agentCalculate: (body) => request('/agent/calculate', { method: 'POST', body }),
   translate: (body) => request('/translation', { method: 'POST', body }),
 };

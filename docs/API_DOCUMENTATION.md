@@ -29,6 +29,8 @@ All business, customer, stock, transaction, reminder, and assistant endpoints re
 - `GET /api/customers/:id/ledger` → `200 { customer, entries }`
 - `POST /api/ledger/credit-sale` — Body: `{ customerId, amountPaise, note?, occurredAt?, clientRequestId? }` → `201` (or `200` if deduplicated)
 - `POST /api/ledger/payment` — Body: `{ customerId, amountPaise, note?, occurredAt?, allowOverpayment?, clientRequestId? }` → `201` (`409 overpayment_confirmation_required` if payment exceeds due without `allowOverpayment: true`)
+- `POST /api/ledger/compound-sale` — Body: `{ customerId?, items?, totalAmountPaise, paidAmountPaise?, note?, clientRequestId? }` → `201` (records purchase + stock movement + optional partial payment atomically)
+- `PATCH /api/customers/:id` — Body: `{ name?, phone?, locality?, notes?, dueDate? }` → `200`
 
 ## Products & Stock Movements
 
@@ -53,4 +55,6 @@ All business, customer, stock, transaction, reminder, and assistant endpoints re
 - `GET /api/languages` → `200` (7 languages: `hi`, `en`, `bn`, `or`, `te`, `ta`, `mr`)
 - `POST /api/assistant/detect-language` — Body: `{ text, hint? }` → `200 { code, confidence, method, needsManualSelection, candidates }`
 - `POST /api/assistant/interpret` — Body: `{ text }` → `200` (read-only preview; never mutates DB)
+- `POST /api/agent/message` — Body: `{ text, responseLanguage?, context? }` → `200` (conversational AI shop agent with context memory, editable form drafts, calculator & SQLite report answers)
+- `POST /api/agent/calculate` — Body: `{ quantity, quantityUnit, ratePaise, rateUnit, discountPercent?, discountPaise? }` → `200` (deterministic arithmetic)
 - `POST /api/translation` — Body: `{ text, sourceLanguage?, targetLanguage }` → `200 { originalText, translatedText, detectedSource, sourceLanguage, targetLanguage, provider, aiConfigured, notice }`

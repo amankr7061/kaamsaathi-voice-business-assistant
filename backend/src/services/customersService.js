@@ -100,6 +100,47 @@ export function createCustomer(shopId, { name, phone, locality, notes, dueDate }
   };
 }
 
+export function updateCustomer(shopId, customerId, { name, phone, locality, notes, dueDate }) {
+  const existing = db
+    .prepare(`SELECT * FROM customers WHERE id = ? AND shop_id = ? AND archived_at IS NULL`)
+    .get(customerId, shopId);
+  if (!existing) throw notFound('Customer not found');
+
+  const nextName = name !== undefined ? String(name).trim() : existing.name;
+  if (!nextName || nextName.length < 2) {
+    throw badRequest('Customer name must be at least 2 characters.', { name: 'invalid' });
+  }
+  const nextPhone = phone !== undefined ? parseOptionalString(phone, 20) : existing.phone;
+  const nextLocality = locality !== undefined ? parseOptionalString(locality, 120) : existing.locality;
+  const nextNotes = notes !== undefined ? parseOptionalString(notes, 240) : existing.notes;
+  const nextDue =
+    dueDate !== undefined
+      ? dueDate
+        ? (() => {
+            const ms = Date.parse(String(dueDate));
+            if (Number.isNaN(ms)) throw badRequest('Due date must be a valid date.', { dueDate: 'invalid' });
+            return new Date(ms).toISOString();
+          })()
+        : null
+      : existing.due_date;
+
+  db.prepare(
+    `UPDATE customers SET name = ?, phone = ?, locality = ?, notes = ?, due_date = ? WHERE id = ? AND shop_id = ?`,
+  ).run(nextName, nextPhone, nextLocality, nextNotes, nextDue, customerId, shopId);
+
+  const balancePaise = customerBalancePaise(shopId, customerId);
+  return {
+    id: existing.id,
+    name: nextName,
+    phone: nextPhone,
+    locality: nextLocality,
+    notes: nextNotes,
+    dueDate: nextDue,
+    createdAt: existing.created_at,
+    balancePaise,
+  };
+}
+
 export function getCustomerLedger(shopId, customerId) {
   const customer = db
     .prepare(

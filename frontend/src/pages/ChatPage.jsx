@@ -11,15 +11,17 @@ export default function ChatPage({
   autoDetectEnabled,
   voiceReplyEnabled,
   onDetectedLanguage,
+  onOpenSubPage,
+  onNavigateTab,
   onSaved,
   notify,
 }) {
-  const [mode, setMode] = useState(initialMode); // 'business' | 'translate'
+  const [mode, setMode] = useState(initialMode);
 
   return (
     <div className="page">
       <div className="page-head">
-        <h1>{mode === 'business' ? 'Voice & Text Assistant' : 'Customer Translator'}</h1>
+        <h1>{mode === 'business' ? 'AI Shop Assistant' : 'Customer Translator'}</h1>
       </div>
 
       <div className="segmented" role="tablist" aria-label="Assistant mode">
@@ -30,7 +32,7 @@ export default function ChatPage({
           className={`seg-btn${mode === 'business' ? ' active' : ''}`}
           onClick={() => setMode('business')}
         >
-          Business Commands
+          Shop Agent (Voice/Chat)
         </button>
         <button
           type="button"
@@ -50,6 +52,8 @@ export default function ChatPage({
             autoDetectEnabled={autoDetectEnabled}
             voiceReplyEnabled={voiceReplyEnabled}
             onDetectedLanguage={onDetectedLanguage}
+            onOpenSubPage={onOpenSubPage}
+            onNavigateTab={onNavigateTab}
             onSaved={onSaved}
             notify={notify}
             initialTranscript={initialText}
