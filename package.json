@@ -11,7 +11,7 @@
     "start": "node backend/src/server.js",
     "deploy:build": "npm ci && npm ci --prefix backend && npm ci --prefix frontend && npm run build",
     "test": "npm --prefix backend test && npm --prefix frontend test",
-    "build": "npm --prefix frontend run build",
+    "build": "node -e \"const fs=require('node:fs'),{execSync}=require('node:child_process');if(!fs.existsSync('frontend/node_modules/.bin/vite'))execSync('npm --prefix frontend install --no-audit --no-fund',{stdio:'inherit'})\" && npm --prefix frontend run build",
     "check": "npm test && npm run build"
   },
   "devDependencies": {
