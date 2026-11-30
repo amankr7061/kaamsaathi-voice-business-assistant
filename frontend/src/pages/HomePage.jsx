@@ -45,7 +45,13 @@ export default function HomePage({
   const [liveTranscript, setLiveTranscript] = useState('');
   const [voiceStatusNote, setVoiceStatusNote] = useState('');
   const [detectedCode, setDetectedCode] = useState('');
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [dragOffsetY, setDragOffsetY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
   const recognizerRef = useRef(null);
+  const dragStartYRef = useRef(0);
+  const dragMovedRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -114,12 +120,44 @@ export default function HomePage({
     }
   }
 
+  function handleSheetPointerDown(e) {
+    dragStartYRef.current = e.clientY;
+    dragMovedRef.current = false;
+    setIsDragging(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  }
+
+  function handleSheetPointerMove(e) {
+    if (!isDragging) return;
+    const rawDelta = e.clientY - dragStartYRef.current;
+    if (Math.abs(rawDelta) > 6) dragMovedRef.current = true;
+    const clamped = sheetExpanded
+      ? Math.max(-40, Math.min(340, rawDelta))
+      : Math.max(-340, Math.min(40, rawDelta));
+    setDragOffsetY(clamped);
+  }
+
+  function handleSheetPointerUp() {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (!dragMovedRef.current) {
+      setSheetExpanded((prev) => !prev);
+      setDragOffsetY(0);
+      return;
+    }
+    if (!sheetExpanded && dragOffsetY < -52) {
+      setSheetExpanded(true);
+    } else if (sheetExpanded && dragOffsetY > 52) {
+      setSheetExpanded(false);
+    }
+    setDragOffsetY(0);
+  }
+
   if (loading && !data) {
     return (
       <div className="page">
-        <div className="skeleton skeleton-strip" />
         <div className="skeleton skeleton-orb" />
-        <div className="skeleton skeleton-grid" />
+        <div className="skeleton skeleton-strip" />
       </div>
     );
   }
@@ -147,101 +185,90 @@ export default function HomePage({
       ? 'Today'
       : `${data.salesTrendPct >= 0 ? '↑' : '↓'} ${data.salesTrendPct >= 0 ? '+' : ''}${data.salesTrendPct}%`;
   const trendTone = data.salesTrendPct !== null && data.salesTrendPct < 0 ? 'warn' : 'success';
+  const orbStateClass = listening ? 'orb-listening' : liveTranscript ? 'orb-active' : 'orb-idle';
 
   return (
-    <div className="page home-page">
-      {/* Business Summary Strip */}
-      <section className="card summary-strip" aria-label="Business summary">
-        <div className="strip-col">
-          <div className="strip-icon">
-            <IconTrend size={20} />
-          </div>
-          <div>
-            <p className="muted tiny">
-              Today&apos;s Business {data.isDemoData ? '· Sample data' : ''}
-            </p>
-            <div className="strip-metric-row">
-              <strong className="metric-lg">{formatPaise(data.todaySalesPaise)}</strong>
-              <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
-            </div>
-          </div>
-        </div>
+    <div className={`home-stage-root${sheetExpanded ? ' sheet-is-expanded' : ''}`}>
+      {/* Minimal Futuristic Voice Stage */}
+      <section className="voice-stage" aria-label="Voice assistant stage">
+        <div className="voice-stage-top">
+          <span className="glass-pill stage-status-pill">
+            <IconWave size={15} />
+            <span>{listening ? 'Listening...' : 'Ready to assist'}</span>
+          </span>
 
-        <div className="strip-divider" aria-hidden="true" />
-
-        <div className="strip-col strip-stock">
-          <div>
-            <p className="muted tiny">Stock Items</p>
-            <strong className="metric-lg">{data.totalProducts}</strong>
-          </div>
           <button
             type="button"
-            className="link-pill"
-            onClick={() => onOpenSubPage('stock')}
+            className="glass-pill stage-metric-pill"
+            onClick={() => setSheetExpanded(true)}
+            aria-label="Open business dashboard"
           >
-            View →
+            <span>{formatPaise(data.todaySalesPaise)}</span>
+            <span className="pill-sep" aria-hidden="true">·</span>
+            <span>{data.totalProducts} items</span>
           </button>
-        </div>
-      </section>
 
-      {/* Voice Assistant Card */}
-      <section className="card voice-hero-card" aria-label="Voice assistant">
-        <div className="voice-hero-top">
-          <span className="wave-badge" aria-hidden="true">
-            <IconWave size={16} />
+          <span className="glass-pill stage-lang-pill">
+            {detectedCode
+              ? `Auto: ${LANGUAGE_BY_CODE[detectedCode]?.name}`
+              : autoDetectEnabled
+                ? 'Auto Lang'
+                : LANGUAGE_BY_CODE[activeLanguage]?.nativeName}
           </span>
-          <span className="voice-state-label">
-            {listening ? 'Listening...' : 'Ready to assist'}
-          </span>
-          {detectedCode ? (
-            <span className="auto-lang-chip">
-              Auto: {LANGUAGE_BY_CODE[detectedCode]?.name}
-            </span>
-          ) : (
-            <span className="auto-lang-chip">
-              {autoDetectEnabled ? 'Auto-detect ON' : LANGUAGE_BY_CODE[activeLanguage]?.nativeName}
-            </span>
-          )}
         </div>
 
-        <button
-          type="button"
-          className={`voice-orb-btn${listening ? ' is-listening' : ''}`}
-          onClick={handleHomeMic}
-          aria-label={listening ? 'Stop listening' : 'Tap voice orb to speak a command'}
-        >
-          <span className="voice-orb" aria-hidden="true" />
-        </button>
-
-        <p className="voice-transcript-preview">
-          {liveTranscript || '“Mujhe 5 kilo chawal ka daam bataye?”'}
-        </p>
-        <p className="muted tiny voice-hint">
-          {voiceStatusNote || 'Speak now or tap Type — auto-detects your spoken language'}
-        </p>
-
-        <div className="voice-action-bar">
+        {/* Floating Liquid-Glass Orb */}
+        <div className="orb-centerpiece">
           <button
             type="button"
-            className="voice-side-btn"
+            className={`liquid-orb-trigger ${orbStateClass}`}
+            onClick={handleHomeMic}
+            aria-label={listening ? 'Stop listening' : 'Tap glowing orb to speak a command'}
+          >
+            <span className="orb-aura" aria-hidden="true" />
+            <span className="liquid-orb" aria-hidden="true">
+              <span className="orb-liquid-layer orb-layer-a" />
+              <span className="orb-liquid-layer orb-layer-b" />
+              <span className="orb-glass-highlight" />
+              <span className="orb-rim-reflection" />
+            </span>
+          </button>
+
+          <p className="voice-transcript-preview">
+            {liveTranscript || '“Mujhe 5 kilo chawal ka daam bataye?”'}
+          </p>
+          <p className="voice-hint muted tiny">
+            {voiceStatusNote || 'Tap the mic or orb to speak — swipe up below for tools'}
+          </p>
+        </div>
+
+        {/* Bottom-Center Microphone Dock with Surrounding Waves */}
+        <div className="mic-dock">
+          <button
+            type="button"
+            className="glass-action-pill"
             onClick={() => onLaunchVoiceCommand(liveTranscript, true)}
           >
             <IconKeyboard size={18} />
             <span>Type</span>
           </button>
 
-          <button
-            type="button"
-            className={`voice-mic-fab${listening ? ' is-listening' : ''}`}
-            onClick={handleHomeMic}
-            aria-label={listening ? 'Stop voice input' : 'Tap microphone to speak'}
-          >
-            <IconMic size={24} />
-          </button>
+          <div className={`mic-wave-shell${listening ? ' is-listening' : ''}`}>
+            <span className="mic-wave wave-1" aria-hidden="true" />
+            <span className="mic-wave wave-2" aria-hidden="true" />
+            <button
+              type="button"
+              className={`voice-mic-fab${listening ? ' is-listening' : ''}`}
+              onClick={handleHomeMic}
+              aria-label={listening ? 'Stop voice input' : 'Tap microphone to speak'}
+            >
+              <IconMic size={26} />
+            </button>
+          </div>
 
           <button
             type="button"
-            className="voice-side-btn"
+            className="glass-action-pill"
             onClick={() => onOpenTranslate(liveTranscript)}
           >
             <IconTranslate size={18} />
@@ -250,114 +277,196 @@ export default function HomePage({
         </div>
       </section>
 
-      {/* Quick Actions 6-grid */}
-      <section className="quick-grid" aria-label="Quick actions">
-        <button type="button" className="quick-tile" onClick={onOpenCalculator}>
-          <span className="tile-icon tone-green">
-            <IconCalculator size={22} />
-          </span>
-          <strong>Calculator</strong>
-          <span className="muted tiny">Price &amp; Weight</span>
-        </button>
+      {/* Backdrop when sheet is expanded on mobile */}
+      {sheetExpanded ? (
+        <div
+          className="sheet-backdrop"
+          aria-hidden="true"
+          onClick={() => setSheetExpanded(false)}
+        />
+      ) : null}
 
-        <button type="button" className="quick-tile" onClick={() => onNavigateTab('reports')}>
-          <span className="tile-icon tone-purple">
-            <IconChart size={22} />
-          </span>
-          <strong>Sales Graph</strong>
-          <span className="muted tiny">Daily Reports</span>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={() => onOpenSubPage('khata')}>
-          <span className="tile-icon tone-orange">
-            <IconBook size={22} />
-          </span>
-          <strong>Udhaar Khata</strong>
-          <span className="muted tiny">Customer Ledger</span>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={() => onOpenSubPage('stock')}>
-          <span className="tile-icon tone-teal">
-            <IconBox size={22} />
-          </span>
-          <strong>Stock Details</strong>
-          <span className="muted tiny">Inventory</span>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={onOpenQuickSale}>
-          <span className="tile-icon tone-blue">
-            <IconCart size={22} />
-          </span>
-          <strong>Quick Sale</strong>
-          <span className="muted tiny">Bill &amp; Purchase</span>
-        </button>
-
-        <button type="button" className="quick-tile" onClick={() => onNavigateTab('profile')}>
-          <span className="tile-icon tone-slate">
-            <IconSettings size={22} />
-          </span>
-          <strong>Settings</strong>
-          <span className="muted tiny">More Options</span>
-        </button>
-      </section>
-
-      {/* Summary Cards: Sales Overview + Udhaar Summary */}
-      <section className="summary-cards-grid" aria-label="Sales and Udhaar summary">
-        <article className="card summary-card">
-          <div className="summary-card-head">
-            <span className="summary-card-title">
-              <IconTrend size={16} />
-              <span>Sales Overview</span>
-            </span>
+      {/* Draggable Glass Bottom Sheet Dashboard */}
+      <section
+        className={`dashboard-sheet${sheetExpanded ? ' expanded' : ' collapsed'}${isDragging ? ' dragging' : ''}`}
+        style={
+          dragOffsetY !== 0
+            ? { '--sheet-drag-y': `${dragOffsetY}px` }
+            : undefined
+        }
+        aria-label="Shop dashboard sheet"
+      >
+        <div
+          className="sheet-grab-area"
+          onPointerDown={handleSheetPointerDown}
+          onPointerMove={handleSheetPointerMove}
+          onPointerUp={handleSheetPointerUp}
+          onPointerCancel={handleSheetPointerUp}
+        >
+          <span className="sheet-grab-bar" aria-hidden="true" />
+          <div className="sheet-handle-row">
             <button
               type="button"
-              className="chevron-btn"
-              onClick={() => onNavigateTab('reports')}
-              aria-label="Open full sales reports"
+              className="sheet-toggle-btn"
+              aria-expanded={sheetExpanded}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSheetExpanded((v) => !v);
+              }}
             >
-              ›
+              <span>{sheetExpanded ? 'Swipe down to minimize' : 'Swipe up for Dashboard & Tools'}</span>
+              <span className="sheet-chevron" aria-hidden="true">
+                {sheetExpanded ? '⌄' : '⌃'}
+              </span>
             </button>
           </div>
-          <div className="strip-metric-row">
-            <strong className="metric-md">{formatPaise(data.todaySalesPaise)}</strong>
-            <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
-          </div>
-          <CompactSparkChart data={data.dailyTrend} />
-        </article>
+        </div>
 
-        <article className="card summary-card">
-          <div className="summary-card-head">
-            <span className="summary-card-title">
-              <IconBook size={16} />
-              <span>Udhaar Summary</span>
-            </span>
-            <button
-              type="button"
-              className="chevron-btn"
-              onClick={() => onOpenSubPage('khata')}
-              aria-label="Open Udhaar Khata"
-            >
-              ›
+        <div className="sheet-scroll-content">
+          {/* Business Summary Strip */}
+          <section className="card glass-card summary-strip" aria-label="Business summary">
+            <div className="strip-col">
+              <div className="strip-icon">
+                <IconTrend size={20} />
+              </div>
+              <div>
+                <p className="muted tiny">
+                  Today&apos;s Business {data.isDemoData ? '· Sample data' : ''}
+                </p>
+                <div className="strip-metric-row">
+                  <strong className="metric-lg">{formatPaise(data.todaySalesPaise)}</strong>
+                  <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="strip-divider" aria-hidden="true" />
+
+            <div className="strip-col strip-stock">
+              <div>
+                <p className="muted tiny">Stock Items</p>
+                <strong className="metric-lg">{data.totalProducts}</strong>
+              </div>
+              <button
+                type="button"
+                className="link-pill"
+                onClick={() => onOpenSubPage('stock')}
+              >
+                View →
+              </button>
+            </div>
+          </section>
+
+          {/* 3-Column Tool Grid */}
+          <section className="quick-grid" aria-label="Quick actions">
+            <button type="button" className="quick-tile" onClick={onOpenCalculator}>
+              <span className="tile-icon tone-blue">
+                <IconCalculator size={22} />
+              </span>
+              <strong>Calculator</strong>
+              <span className="muted tiny">Price &amp; Weight</span>
             </button>
-          </div>
-          <div className="udhaar-figures">
-            <div>
-              <p className="muted tiny">Total Due</p>
-              <strong className="metric-md">{formatPaise(data.outstandingUdhaarPaise)}</strong>
-            </div>
-            <div>
-              <p className="muted tiny">This Week</p>
-              <strong className="metric-md">{formatPaise(data.thisWeekUdhaarPaise)}</strong>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-soft btn-full"
-            onClick={() => onOpenSubPage('khata')}
-          >
-            View Details →
-          </button>
-        </article>
+
+            <button type="button" className="quick-tile" onClick={() => onNavigateTab('reports')}>
+              <span className="tile-icon tone-purple">
+                <IconChart size={22} />
+              </span>
+              <strong>Sales Graph</strong>
+              <span className="muted tiny">Daily Reports</span>
+            </button>
+
+            <button type="button" className="quick-tile" onClick={() => onOpenSubPage('khata')}>
+              <span className="tile-icon tone-lavender">
+                <IconBook size={22} />
+              </span>
+              <strong>Udhaar Khata</strong>
+              <span className="muted tiny">Customer Ledger</span>
+            </button>
+
+            <button type="button" className="quick-tile" onClick={() => onOpenSubPage('stock')}>
+              <span className="tile-icon tone-sky">
+                <IconBox size={22} />
+              </span>
+              <strong>Stock Details</strong>
+              <span className="muted tiny">Inventory</span>
+            </button>
+
+            <button type="button" className="quick-tile" onClick={onOpenQuickSale}>
+              <span className="tile-icon tone-violet">
+                <IconCart size={22} />
+              </span>
+              <strong>Quick Sale</strong>
+              <span className="muted tiny">Bill &amp; Purchase</span>
+            </button>
+
+            <button type="button" className="quick-tile" onClick={() => onNavigateTab('profile')}>
+              <span className="tile-icon tone-slate">
+                <IconSettings size={22} />
+              </span>
+              <strong>Settings</strong>
+              <span className="muted tiny">More Options</span>
+            </button>
+          </section>
+
+          {/* Sales Overview & Customer Summary */}
+          <section className="summary-cards-grid" aria-label="Sales and Customer summary">
+            <article className="card glass-card summary-card">
+              <div className="summary-card-head">
+                <span className="summary-card-title">
+                  <IconTrend size={16} />
+                  <span>Sales Overview</span>
+                </span>
+                <button
+                  type="button"
+                  className="chevron-btn"
+                  onClick={() => onNavigateTab('reports')}
+                  aria-label="Open full sales reports"
+                >
+                  ›
+                </button>
+              </div>
+              <div className="strip-metric-row">
+                <strong className="metric-md">{formatPaise(data.todaySalesPaise)}</strong>
+                <span className={`trend-badge trend-${trendTone}`}>{trendText}</span>
+              </div>
+              <CompactSparkChart data={data.dailyTrend} />
+            </article>
+
+            <article className="card glass-card summary-card">
+              <div className="summary-card-head">
+                <span className="summary-card-title">
+                  <IconBook size={16} />
+                  <span>Customer Summary</span>
+                </span>
+                <button
+                  type="button"
+                  className="chevron-btn"
+                  onClick={() => onOpenSubPage('khata')}
+                  aria-label="Open Udhaar Khata"
+                >
+                  ›
+                </button>
+              </div>
+              <div className="udhaar-figures">
+                <div>
+                  <p className="muted tiny">Total Due</p>
+                  <strong className="metric-md">{formatPaise(data.outstandingUdhaarPaise)}</strong>
+                </div>
+                <div>
+                  <p className="muted tiny">This Week</p>
+                  <strong className="metric-md">{formatPaise(data.thisWeekUdhaarPaise)}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-soft btn-full"
+                onClick={() => onOpenSubPage('khata')}
+              >
+                View Details →
+              </button>
+            </article>
+          </section>
+        </div>
       </section>
     </div>
   );

@@ -4,11 +4,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 
 WORKDIR /app
 
-# Install backend dependencies
 COPY backend/package*.json ./backend/
 RUN npm --prefix backend install --omit=dev
 
-# Install frontend dependencies and build static bundle
 COPY frontend/package*.json ./frontend/
 RUN npm --prefix frontend install
 
@@ -16,7 +14,6 @@ COPY backend ./backend
 COPY frontend ./frontend
 RUN npm --prefix frontend run build
 
-# Persist SQLite data inside /app/data
 RUN mkdir -p /app/data
 
 ENV NODE_ENV=production

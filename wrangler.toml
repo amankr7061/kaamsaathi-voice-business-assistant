@@ -1,0 +1,8 @@
+name = "kaamsaathi"
+pages_build_output_dir = "frontend/dist"
+compatibility_date = "2025-05-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kaamsaathi-db"
+database_id = "07a06ef9-4906-4353-ba03-b86696ba8d4f"

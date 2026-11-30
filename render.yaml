@@ -1,4 +1,3 @@
-# Render blueprint — single-service deployment (API + built frontend).
 services:
   - type: web
     name: kaamsaathi

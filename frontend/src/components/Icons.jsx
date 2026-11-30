@@ -1,17 +1,17 @@
 export function IconHandshake({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="15" fill="#EEE7FB" />
+      <circle cx="16" cy="16" r="15" fill="#EDE9FE" />
       <path
         d="M7 17l4.2-4.2a2.5 2.5 0 013.5 0l2.8 2.8a2.5 2.5 0 003.5 0L25 12"
-        stroke="#38205F"
+        stroke="#4C1D95"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M9 19l3.8 3.8a2.5 2.5 0 003.5 0l5.7-5.7"
-        stroke="#E58A3A"
+        stroke="#3B82F6"
         strokeWidth="2.2"
         strokeLinecap="round"
         strokeLinejoin="round"

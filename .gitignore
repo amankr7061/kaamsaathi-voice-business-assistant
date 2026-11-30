@@ -1,12 +1,7 @@
-# Dependencies
 node_modules/
-
-# Build output
 dist/
 frontend/dist/
 *.tsbuildinfo
-
-# Local database (never commit shop records or personal customer data)
 data/
 backend/data/
 *.db
@@ -14,22 +9,14 @@ backend/data/
 *.db-shm
 *.sqlite
 *.sqlite3
-
-# Environment & secrets
 .env
 .env.*
 !.env.example
 *.pem
 *.key
-
-# Test & coverage output
 coverage/
-
-# Logs
 *.log
 npm-debug.log*
-
-# Editor / OS
 .vscode/*
 !.vscode/extensions.json
 .idea/
